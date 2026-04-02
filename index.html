@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Roxxon Eyes on the Earth</title>
+<style>
+html,body{margin:0;padding:0;overflow:hidden;background:#000;height:100%;width:100%;
+font-family:'Segoe UI',Arial,sans-serif;color:#c8d8e8}
+canvas#gl{position:fixed;inset:0;z-index:0}
+
+/* ── left sidebar (vital signs) ── */
+#sidebar{position:fixed;top:0;left:0;width:248px;height:100vh;background:rgba(6,12,26,.97);
+z-index:50;display:flex;flex-direction:column;border-right:1px solid #1a2a4a;
+box-shadow:6px 0 30px rgba(0,0,0,.9)}
+#sidebar h1{font-size:13px;font-weight:700;letter-spacing:1.5px;color:#7cb8e8;
+padding:14px 14px 2px;text-transform:uppercase;margin:0}
+#sidebar h1 span{display:block;font-size:9px;color:#4a7aaa;letter-spacing:2.5px;margin-top:2px}
+#vhdr{font-size:9px;letter-spacing:3px;color:#5a8aba;padding:10px 14px 5px;
+border-top:1px solid #1a2a4a;text-transform:uppercase}
+#olist{flex:1;overflow-y:auto;padding:0 0 4px}
+#olist::-webkit-scrollbar{width:3px}
+#olist::-webkit-scrollbar-thumb{background:#1a3a5a;border-radius:2px}
+.lv{display:flex;align-items:center;gap:6px;padding:5px 14px;font-size:11px;
+color:#8aaccc;cursor:pointer;transition:background .12s,color .12s;
+border-left:3px solid transparent;text-decoration:none}
+.lv:hover{background:#0c1a30;color:#a0d0ff;border-left-color:#2a6aaa}
+.lv.on{background:#0e2040;color:#4daaff;border-left-color:#4daaff;font-weight:600}
+.lv .dt{width:6px;height:6px;border-radius:50%;flex-shrink:0;border:1px solid rgba(255,255,255,.12)}
+#ipan{background:#080e1e;border-top:1px solid #1a2a4a;padding:10px 14px;min-height:80px}
+.in{font-size:12px;font-weight:700;color:#7cb8e8;margin-bottom:2px}
+.id{font-size:10px;color:#6a8aaa;line-height:1.3;margin-bottom:5px}
+.im{font-size:15px;font-weight:700;color:#e0e8f0}
+.tu{color:#4caf50}.td{color:#f44336}
+.iu{font-size:9px;color:#5a7a9a;margin-left:3px}
+
+/* ── right satellite panel ── */
+#sPanel{position:fixed;top:0;right:0;width:220px;height:100vh;background:rgba(6,12,26,.95);
+z-index:50;border-left:1px solid #1a2a4a;display:flex;flex-direction:column;
+box-shadow:-4px 0 20px rgba(0,0,0,.7)}
+#sPanel h2{font-size:11px;font-weight:700;letter-spacing:2px;color:#5a8aba;
+padding:14px 12px 6px;text-transform:uppercase;margin:0}
+#sList{flex:1;overflow-y:auto;padding:0 0 4px}
+#sList::-webkit-scrollbar{width:3px}
+#sList::-webkit-scrollbar-thumb{background:#1a3a5a;border-radius:2px}
+.si{display:flex;align-items:center;gap:6px;padding:4px 12px;font-size:10.5px;
+color:#8aaccc;cursor:pointer;transition:all .12s;border-right:3px solid transparent}
+.si:hover{background:#0c1a30;color:#a0d0ff}
+.si.on{background:#0e2040;color:#4daaff;border-right-color:#4daaff;font-weight:600}
+.si .sd{width:5px;height:5px;border-radius:50%;flex-shrink:0}
+
+/* ── info card (satellite follow) ── */
+#infoCard{position:fixed;bottom:60px;left:50%;transform:translateX(-50%);z-index:60;
+background:rgba(6,12,26,.95);border:1px solid #2a5a8a;border-radius:8px;
+padding:14px 22px;text-align:center;display:none;min-width:260px;
+box-shadow:0 4px 30px rgba(0,0,0,.6);backdrop-filter:blur(6px)}
+#infoCard .cn{font-size:16px;font-weight:700;color:#4daaff;margin-bottom:3px}
+#infoCard .cm{font-size:11px;color:#8aaccc;margin-bottom:3px}
+#infoCard .ca{font-size:10px;color:#5a8aba;margin-bottom:10px}
+#btnBack{background:#0e2040;border:1px solid #4daaff;color:#4daaff;padding:6px 18px;
+border-radius:4px;font-size:11px;cursor:pointer;transition:all .12s}
+#btnBack:hover{background:#4daaff;color:#060c1a}
+
+/* ── mode bar ── */
+#modeBar{position:fixed;top:10px;right:240px;z-index:60;display:flex;gap:4px}
+.mb{background:rgba(6,12,26,.9);border:1px solid #1a3a5a;color:#8aaccc;
+padding:5px 12px;border-radius:3px;font-size:10px;cursor:pointer;transition:all .12s}
+.mb:hover{border-color:#4daaff;color:#a0d0ff}
+.mb.on{background:#0e2040;border-color:#4daaff;color:#4daaff;font-weight:600}
+
+/* ── legend ── */
+#legend{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:60;
+text-align:center;pointer-events:none;opacity:0;transition:opacity .4s}
+#legend.on{opacity:1}
+.lt{font-size:9px;color:#8ab0d8;letter-spacing:1.5px;margin-bottom:3px;text-transform:uppercase}
+#lbar{width:260px;height:10px;border-radius:3px;border:1px solid #2a4a6a}
+#llab{display:flex;justify-content:space-between;width:260px;margin-top:2px}
+#llab span{font-size:8px;color:#6a9aba}
+</style>
+</head>
+<body>
+
+<canvas id="gl"></canvas>
+
+<!-- left sidebar -->
+<div id="sidebar">
+  <h1>Eyes on the Earth<span>Roxxon Science Visualization</span></h1>
+  <div id="vhdr">Vital Signs</div>
+  <div id="olist"></div>
+  <div id="ipan">
+    <div class="in" id="iN">Select a Vital Sign</div>
+    <div class="id" id="iD">Click any metric to visualize.</div>
+    <div class="im" id="iM"></div>
+  </div>
+</div>
+
+<!-- right satellite panel -->
+<div id="sPanel">
+  <h2>Active Satellites</h2>
+  <div id="sList"></div>
+</div>
+
+<!-- mode bar -->
+<div id="modeBar">
+  <button class="mb on" id="bOvl">Vital Signs</button>
+  <button class="mb" id="bSat">Satellites</button>
+</div>
+
+<!-- satellite info card -->
+<div id="infoCard">
+  <div class="cn" id="cN"></div>
+  <div class="cm" id="cM"></div>
+  <div class="ca" id="cA"></div>
+  <button id="btnBack">Return to Earth View</button>
+</div>
+
+<!-- legend -->
+<div id="legend">
+  <div class="lt" id="lT"></div>
+  <div id="lbar"></div>
+  <div id="llab"><span id="lLo"></span><span id="lHi"></span></div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+/* ═══════════════════════════════════════════════════════
+   SATELLITE DATA — 25 missions
+   ═══════════════════════════════════════════════════════ */
+var SATS=[
+{n:'Terra',m:'Earth Observing System flagship',a:705,i:98.2,c:0x00e5ff,p:99},
+{n:'Aqua',m:'Water cycle, clouds, oceans',a:705,i:98.2,c:0x29b6f6,p:99},
+{n:'Aura',m:'Atmospheric chemistry & ozone',a:705,i:98.2,c:0xab47bc,p:99},
+{n:'ICESat-2',m:'Ice sheet elevation measurements',a:480,i:92.0,c:0xe0e0e0,p:95},
+{n:'Landsat 7',m:'Land surface imaging',a:705,i:98.2,c:0x66bb6a,p:99},
+{n:'Landsat 8',m:'Land surface imaging',a:705,i:98.2,c:0x43a047,p:99},
+{n:'Landsat 9',m:'Land surface imaging',a:705,i:98.2,c:0x2e7d32,p:99},
+{n:'Suomi NPP',m:'Weather & climate monitoring',a:834,i:98.7,c:0xffca28,p:101},
+{n:'GRACE-FO',m:'Gravity & water storage',a:490,i:89.0,c:0xef5350,p:96},
+{n:'GPM Core',m:'Precipitation measurement',a:407,i:65.0,c:0x42a5f5,p:93},
+{n:'SMAP',m:'Soil moisture mapping',a:685,i:98.1,c:0x8d6e63,p:98},
+{n:'DSCOVR',m:'Solar wind & Earth imagery at L1',a:1500000,i:0,c:0xffee58,p:720,f:1},
+{n:'Sentinel-6 MF',m:'Sea level altimetry',a:1336,i:66.0,c:0x26c6da,p:112},
+{n:'PACE',m:'Ocean color & aerosols',a:676,i:98.1,c:0x7e57c2,p:98},
+{n:'TROPICS',m:'Tropical cyclone monitoring',a:550,i:32.0,c:0xff7043,p:96},
+{n:'CALIPSO',m:'Cloud & aerosol lidar',a:705,i:98.2,c:0xb0bec5,p:99},
+{n:'CloudSat',m:'Cloud profiling radar',a:705,i:98.2,c:0x90a4ae,p:99},
+{n:'OCO-2',m:'Atmospheric CO\u2082',a:705,i:98.2,c:0xa5d6a7,p:99},
+{n:'GCOM-W1',m:'Water cycle (JAXA)',a:700,i:98.2,c:0x80cbc4,p:99},
+{n:'EO-1',m:'Advanced land imaging',a:705,i:98.2,c:0xbcaaa4,p:99},
+{n:'ACRIMSAT',m:'Total solar irradiance',a:705,i:98.2,c:0xfff176,p:99},
+{n:'ICESat',m:'Ice sheet elevation',a:590,i:94.0,c:0xe0e0e0,p:97},
+{n:'ADEOS-II',m:'Water cycle (JAXA)',a:803,i:98.7,c:0xce93d8,p:101},
+{n:'PARASOL',m:'Polarization & aerosols',a:705,i:98.2,c:0xf48fb1,p:99},
+{n:'ISS (COSMIC-2)',m:'GPS radio occultation',a:408,i:51.6,c:0xffffff,p:93}
+];
+
+/* ═══════════════════════════════════════════════════════
+   OVERLAY DATA
+   ═══════════════════════════════════════════════════════ */
+var OVLS=[
+{id:'satellites',nm:'Satellites Now',ds:'25 Roxxon/ESA spacecraft in orbit.',mt:'25 tracked',tr:'up',un:'spacecraft',rm:['#00e5ff','#00838f']},
+{id:'airtemp',nm:'Air Temperature',ds:'Global surface temperature anomaly.',mt:'+1.45 \u00b0C',tr:'up',un:'above baseline',rm:['#1a237e','#0d47a1','#1565c0','#42a5f5','#81d4fa','#fff9c4','#ffcc02','#ff6d00','#d50000']},
+{id:'co2',nm:'Carbon Dioxide',ds:'CO\u2082 at Mauna Loa.',mt:'424.3 ppm',tr:'up',un:'ppm',rm:['#1b5e20','#2e7d32','#4caf50','#81c784','#c8e6c9','#fff9c4','#ffcc80','#ff7043','#bf360c']},
+{id:'co',nm:'Carbon Monoxide',ds:'Tropospheric CO column.',mt:'0.042 mol/m\u00b2',tr:'down',un:'column density',rm:['#1a1a2e','#16213e','#0f3460','#1a5276','#2e86ab','#54c6eb','#a8e6cf','#ffd93d','#ff6b6b']},
+{id:'chloro',nm:'Chlorophyll',ds:'Ocean/land chlorophyll-a.',mt:'0.84 mg/m\u00b3',tr:'up',un:'concentration',rm:['#0d1b2a','#1b2838','#1a535c','#4ecdc4','#a8e6cf','#dcedc1','#ffe066','#ff6b6b','#c0392b']},
+{id:'precip',nm:'Precipitation',ds:'Global precipitation rate.',mt:'2.8 mm/day',tr:'up',un:'global mean',rm:['#060628','#0a1045','#0d1b6e','#1228a0','#2952ff','#00b4d8','#48cae4','#90e0ef','#caf0f8']},
+{id:'sealevel',nm:'Sea Level',ds:'Mean sea level since 1993.',mt:'+101.2 mm',tr:'up',un:'since 1993',rm:['#1a0a2e','#2d1b69','#5b21b6','#7c3aed','#a78bfa','#c4b5fd','#ddd6fe','#ede9fe','#ffffff']},
+{id:'sst',nm:'Sea Surface Temp',ds:'SST anomaly from NOAA.',mt:'+0.82 \u00b0C',tr:'up',un:'anomaly',rm:['#1a237e','#283593','#1565c0','#4fc3f7','#81d4fa','#fff176','#ffb74d','#ff7043','#d32f2f']},
+{id:'soil',nm:'Soil Moisture',ds:'Surface moisture from SMAP.',mt:'28.4 %',tr:'down',un:'volumetric',rm:['#4a1a0a','#7b3f00','#a0522d','#cd853f','#deb887','#f0e68c','#adff2f','#32cd32','#006400']},
+{id:'ozone',nm:'Ozone',ds:'Column ozone from Aura OMI.',mt:'298 DU',tr:'down',un:'Dobson Units',rm:['#1a0033','#3d0066','#6a0dad','#9b30ff','#bf7fff','#d9aaff','#e8d0ff','#f0e0ff','#ffffff']},
+{id:'wvapor',nm:'Water Vapor',ds:'Precipitable water from MODIS.',mt:'24.6 mm',tr:'up',un:'column depth',rm:['#0a0a2e','#0d1b4a','#162c6e','#1e3d8f','#2196f3','#64b5f6','#90caf9','#bbdefb','#e3f2fd']},
+{id:'waterstore',nm:'Water Storage',ds:'Groundwater from GRACE-FO.',mt:'\u22123.2 cm',tr:'down',un:'water height',rm:['#8b0000','#cd5c5c','#e8a87c','#f9d5bb','#ffffcc','#d4f0f0','#99d6ea','#4a90d9','#003366']},
+{id:'n2o',nm:'Nitrous Oxide',ds:'N\u2082O from FTIR network.',mt:'336.7 ppb',tr:'up',un:'ppb',rm:['#1a0a1a','#3a0a3a','#6a106a','#9c27b0','#ba68c8','#ce93d8','#e1bee7','#f3e5f5','#fce4ec']}
+];
+
+/* ═══════════════════════════════════════════════════════
+   BUILD LEFT SIDEBAR LIST
+   ═══════════════════════════════════════════════════════ */
+var ol=document.getElementById('olist');
+OVLS.forEach(function(o){
+  var a=document.createElement('a');a.className='lv';a.href='#';a.dataset.id=o.id;
+  var d=document.createElement('span');d.className='dt';d.style.background=o.rm[Math.floor(o.rm.length/2)];
+  var t=document.createElement('span');t.textContent=o.nm;
+  a.appendChild(d);a.appendChild(t);
+  a.onclick=function(e){e.preventDefault();pickOvl(o)};
+  ol.appendChild(a);
+});
+
+/* ═══════════════════════════════════════════════════════
+   BUILD RIGHT SATELLITE PANEL
+   ═══════════════════════════════════════════════════════ */
+var sl=document.getElementById('sList');
+SATS.forEach(function(s,idx){
+  var d=document.createElement('div');d.className='si';d.dataset.idx=idx;
+  var dot=document.createElement('span');dot.className='sd';
+  dot.style.background='#'+s.c.toString(16).padStart(6,'0');
+  var nm=document.createElement('span');nm.textContent=s.n;
+  d.appendChild(dot);d.appendChild(nm);
+  d.onclick=function(){followSat(idx)};
+  sl.appendChild(d);
+});
+
+/* ═══════════════════════════════════════════════════════
+   THREE.JS SCENE
+   ═══════════════════════════════════════════════════════ */
+var W=function(){return window.innerWidth};
+var H=function(){return window.innerHeight};
+var scene=new THREE.Scene();
+var cam=new THREE.PerspectiveCamera(45,W()/H(),0.001,50000);
+cam.position.set(0,0.3,3.2);
+var ren=new THREE.WebGLRenderer({canvas:document.getElementById('gl'),antialias:true,alpha:false});
+ren.setSize(W(),H());ren.setPixelRatio(Math.min(window.devicePixelRatio,2));
+ren.setClearColor(0x000000);ren.shadowMap.enabled=true;ren.shadowMap.type=THREE.PCFSoftShadowMap;
+
+/* ── lights ── */
+scene.add(new THREE.AmbientLight(0x334466,0.3));
+var sunLight=new THREE.DirectionalLight(0xffffff,1.4);
+sunLight.position.set(5,3,5);sunLight.castShadow=true;
+sunLight.shadow.mapSize.set(1024,1024);
+sunLight.shadow.camera.near=0.5;sunLight.shadow.camera.far=30;
+scene.add(sunLight);
+var rimLight=new THREE.PointLight(0x3366aa,0.4,30);rimLight.position.set(-5,-2,-3);scene.add(rimLight);
+
+/* ── starfield ── */
+(function(){
+  var g=new THREE.BufferGeometry(),p=new Float32Array(4000*3);
+  for(var i=0;i<4000;i++){
+    var th=Math.random()*Math.PI*2,ph=Math.acos(2*Math.random()-1),r=80+Math.random()*400;
+    p[i*3]=r*Math.sin(ph)*Math.cos(th);p[i*3+1]=r*Math.sin(ph)*Math.sin(th);p[i*3+2]=r*Math.cos(ph);
+  }
+  g.setAttribute('position',new THREE.BufferAttribute(p,3));
+  scene.add(new THREE.Points(g,new THREE.PointsMaterial({color:0xffffff,size:0.35,sizeAttenuation:true})));
+})();
+
+/* ═══════════════════════════════════════════════════════
+   EARTH
+   ═══════════════════════════════════════════════════════ */
+var ER=1,SG=80;
+var earthGrp=new THREE.Group();scene.add(earthGrp);
+
+// earth texture
+var tLdr=new THREE.TextureLoader();
+var earthTex=tLdr.load('earthmap1k.jpg');
+earthTex.anisotropy=ren.capabilities.getMaxAnisotropy();
+
+var earthMat=new THREE.MeshPhongMaterial({map:earthTex,shininess:25,specular:new THREE.Color(0x333355)});
+var earthMesh=new THREE.Mesh(new THREE.SphereGeometry(ER,SG,SG),earthMat);
+earthMesh.castShadow=true;earthMesh.receiveShadow=true;
+earthGrp.add(earthMesh);
+
+// clouds
+var cloudCv=(function(){
+  var c=document.createElement('canvas');c.width=512;c.height=256;
+  var x=c.getContext('2d');x.clearRect(0,0,512,256);
+  for(var y=0;y<256;y++)for(var i=0;i<512;i++){
+    var lat=(y/256-0.5)*Math.PI,lon=(i/512-0.5)*Math.PI*2;
+    var v=Math.sin(lon*2+lat)*0.3+Math.cos(lon*4-lat*2)*0.25+Math.sin(lon*6+lat*3)*0.15;
+    if(v>0.2){x.fillStyle='rgba(255,255,255,'+Math.min(0.35,(v-0.2)*1.8)+')';x.fillRect(i,y,1,1);}
+  }
+  return new THREE.CanvasTexture(c);
+})();
+var cloudMat=new THREE.MeshPhongMaterial({map:cloudCv,transparent:true,opacity:0.28,depthWrite:false});
+var cloudMesh=new THREE.Mesh(new THREE.SphereGeometry(ER*1.01,SG,SG),cloudMat);
+earthGrp.add(cloudMesh);
+
+// atmosphere glow
+var atmoMat=new THREE.ShaderMaterial({
+  vertexShader:'varying vec3 vN;void main(){vN=normalize(normalMatrix*normal);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+  fragmentShader:'varying vec3 vN;void main(){float i=pow(0.58-dot(vN,vec3(0,0,1.0)),2.8);gl_FragColor=vec4(0.2,0.45,1.0,1.0)*i;}',
+  blending:THREE.AdditiveBlending,side:THREE.BackSide,transparent:true,depthWrite:false
+});
+earthGrp.add(new THREE.Mesh(new THREE.SphereGeometry(ER*1.07,SG,SG),atmoMat));
+
+/* ═══════════════════════════════════════════════════════
+   OVERLAY MESH
+   ═══════════════════════════════════════════════════════ */
+var ovlMat=new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending});
+var ovlMesh=new THREE.Mesh(new THREE.SphereGeometry(ER*1.003,SG,SG),ovlMat);
+earthGrp.add(ovlMesh);
+
+/* ═══════════════════════════════════════════════════════
+   SATELLITE MESH FACTORY — single reusable mesh
+   Uses metalRoughness.tif as roughness map
+   ═══════════════════════════════════════════════════════ */
+var metalRoughTex=tLdr.load('metalRoughness.tif');
+metalRoughTex.wrapS=metalRoughTex.wrapT=THREE.RepeatWrapping;
+
+function makeSatellite(color){
+  var g=new THREE.Group();
+  var mat=new THREE.MeshStandardMaterial({
+    color:0xaaaaaa,metalness:0.85,roughness:0.35,
+    roughnessMap:metalRoughTex,
+    emissive:color,emissiveIntensity:0.15
+  });
+  var emMat=new THREE.MeshBasicMaterial({color:color,transparent:true,opacity:0.9});
+
+  // main body
+  var body=new THREE.Mesh(new THREE.BoxGeometry(0.008,0.006,0.006),mat);
+  body.castShadow=true;g.add(body);
+
+  // top deck
+  var deck=new THREE.Mesh(new THREE.BoxGeometry(0.007,0.002,0.005),mat);
+  deck.position.y=0.004;g.add(deck);
+
+  // solar panel left
+  var spL=new THREE.Mesh(new THREE.BoxGeometry(0.028,0.0008,0.01),mat);
+  spL.position.x=-0.018;g.add(spL);
+  // panel grid lines (emissive)
+  var gridL=new THREE.Mesh(new THREE.BoxGeometry(0.026,0.001,0.008),
+    new THREE.MeshBasicMaterial({color:color,transparent:true,opacity:0.25}));
+  gridL.position.x=-0.018;gridL.position.y=0.0005;g.add(gridL);
+
+  // solar panel right
+  var spR=new THREE.Mesh(new THREE.BoxGeometry(0.028,0.0008,0.01),mat);
+  spR.position.x=0.018;g.add(spR);
+  var gridR=new THREE.Mesh(new THREE.BoxGeometry(0.026,0.001,0.008),
+    new THREE.MeshBasicMaterial({color:color,transparent:true,opacity:0.25}));
+  gridR.position.x=0.018;gridR.position.y=0.0005;g.add(gridR);
+
+  // antenna dish
+  var dish=new THREE.Mesh(new THREE.SphereGeometry(0.004,8,6,0,Math.PI*2,0,Math.PI*0.4),mat);
+  dish.position.y=-0.006;dish.rotation.x=Math.PI;g.add(dish);
+
+  // boom arm
+  var boom=new THREE.Mesh(new THREE.CylinderGeometry(0.0005,0.0005,0.012,4),mat);
+  boom.position.y=-0.001;g.add(boom);
+
+  // emissive glow sprite
+  var sp=new THREE.Sprite(new THREE.SpriteMaterial({color:color,transparent:true,opacity:0.4}));
+  sp.scale.set(0.04,0.04,1);g.add(sp);
+
+  // blinking light
+  var blink=new THREE.Mesh(new THREE.SphereGeometry(0.0015,4,4),emMat);
+  blink.position.y=0.004;g.add(blink);
+
+  return g;
+}
+
+/* ═══════════════════════════════════════════════════════
+   ORBIT SYSTEM — 25 satellites
+   ═══════════════════════════════════════════════════════ */
+var ER_KM=6371;
+function kmS(k){return k/ER_KM*ER;}
+
+var satGroup=new THREE.Group();earthGrp.add(satGroup);
+var satObjs=[]; // {mesh,ring,trail,data,phase,incRad,orbR}
+
+function makeRing(aKm,incD,col){
+  var r=kmS(aKm+ER_KM),inc=incD*Math.PI/180,pts=[];
+  for(var i=0;i<=200;i++){
+    var an=(i/200)*Math.PI*2;
+    pts.push(new THREE.Vector3(r*Math.cos(an),r*Math.sin(an)*Math.cos(inc),r*Math.sin(an)*Math.sin(inc)));
+  }
+  var geo=new THREE.BufferGeometry().setFromPoints(pts);
+  var mat=new THREE.LineBasicMaterial({color:col,transparent:true,opacity:0.18});
+  return new THREE.Line(geo,mat);
+}
+
+function makeTrail(col){
+  var N=120;
+  var geo=new THREE.BufferGeometry();
+  var pos=new Float32Array(N*3);
+  geo.setAttribute('position',new THREE.BufferAttribute(pos,3));
+  geo.setDrawRange(0,0);
+  var mat=new THREE.LineBasicMaterial({color:col,transparent:true,opacity:0.4});
+  return{line:new THREE.Line(geo,mat),positions:[],max:N};
+}
+
+SATS.forEach(function(s,idx){
+  var orbR=kmS(s.f?(s.a+ER_KM):(s.a+ER_KM));
+  var incR=s.i*Math.PI/180;
+  var phase=(idx/SATS.length)*Math.PI*2;
+
+  var ring=makeRing(s.f?0:s.a,s.i,s.c);
+  satGroup.add(ring);
+
+  var mesh=makeSatellite(s.c);
+  satGroup.add(mesh);
+
+  var trail=makeTrail(s.c);
+  satGroup.add(trail.line);
+
+  satObjs.push({mesh:mesh,ring:ring,trail:trail,data:s,phase:phase,incRad:incR,orbR:orbR});
+});
+
+/* ═══════════════════════════════════════════════════════
+   PROCEDURAL OVERLAY TEXTURES
+   ═══════════════════════════════════════════════════════ */
+var TW=512,TH=256;
+var oCv=document.createElement('canvas');oCv.width=TW;oCv.height=TH;
+var oCx=oCv.getContext('2d');
+
+function hR(h){return[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)]}
+function lC(a,b,t){return a+(b-a)*t}
+function lCol(t,rm){var n=rm.length-1,i=Math.min(Math.floor(t*n),n-1),f=t*n-i;
+  var A=hR(rm[i]),B=hR(rm[i+1]);return[lC(A[0],B[0],f)|0,lC(A[1],B[1],f)|0,lC(A[2],B[2],f)|0]}
+
+function genTex(id){
+  var img=oCx.createImageData(TW,TH),d=img.data;
+  var ovl=OVLS.find(function(z){return z.id===id});
+  var rm=ovl?ovl.rm:['#000033','#ffffff'];
+  for(var y=0;y<TH;y++)for(var x=0;x<TW;x++){
+    var lat=(y/TH-0.5)*Math.PI,lon=(x/TW-0.5)*Math.PI*2,v=0;
+    switch(id){
+      case'airtemp':v=0.5+0.35*Math.cos(lat*1.8)+0.08*Math.sin(lon*3+lat*2)+0.05*Math.cos(lon*7)*Math.sin(lat*5)-0.06*Math.abs(lat)/(Math.PI*0.5);break;
+      case'co2':v=0.45+0.15*Math.cos(lat*2)+0.12*Math.sin(lon*2+1.2)*Math.cos(lat*1.5)+0.08*Math.sin(lon*5)*Math.cos(lat*3)+0.05*Math.cos(lon*3-lat*4);break;
+      case'co':v=0.3+0.25*Math.exp(-(lat*1.2)*(lat*1.2))+0.15*Math.sin(lon*3+0.5)*Math.cos(lat*2)+0.1*Math.sin(lon*6)*Math.sin(lat*4)+0.08*Math.cos(lon*2-1)+0.1*Math.max(0,Math.sin(lon*4)*Math.cos(lat*3));break;
+      case'chloro':v=0.35+0.2*Math.sin(lon*3+lat*2)+0.15*Math.cos(lon*5-lat*3)+0.12*Math.sin(lat*6)*Math.cos(lon*4)+0.08*Math.cos(lon*8+lat*5);v*=(1-0.8*(Math.abs(lat)/(Math.PI*0.5))*(Math.abs(lat)/(Math.PI*0.5)));break;
+      case'precip':v=0.3+0.35*Math.exp(-(lat*3.5)*(lat*3.5))+0.1*Math.sin(lon*4)*Math.cos(lat*2)+0.08*Math.cos(lon*6-0.5)*Math.exp(-(lat*2)*(lat*2))+0.05*Math.sin(lon*9+lat*7);break;
+      case'sealevel':v=0.45+0.15*Math.sin(lon*2+0.8)*Math.cos(lat*1.2)+0.1*Math.cos(lon*4-lat*2)+0.08*Math.sin(lon*6+lat*3)+0.05*Math.cos(lat*5);break;
+      case'sst':v=0.5+0.3*Math.cos(lat*1.7)+0.08*Math.sin(lon*3+lat)+0.06*Math.cos(lon*5-lat*2)+0.04*Math.sin(lon*8);break;
+      case'soil':v=0.4+0.2*Math.sin(lon*2.5+1)*Math.cos(lat*2)+0.15*Math.cos(lon*4-lat*3)+0.1*Math.sin(lon*6+lat*4)-0.15*Math.pow(Math.abs(lat)/(Math.PI*0.5),3);break;
+      case'ozone':v=0.4+0.2*Math.pow(Math.abs(lat)/(Math.PI*0.5),1.5)+0.15*Math.sin(lon*3)*Math.cos(lat*2)+0.1*Math.cos(lon*5+lat*4)+0.05*Math.sin(lon*8-lat*6);break;
+      case'wvapor':v=0.35+0.35*Math.exp(-(lat*2.5)*(lat*2.5))+0.1*Math.sin(lon*3+0.5)+0.08*Math.cos(lon*5-lat*2)*Math.exp(-lat*lat)+0.05*Math.sin(lon*7);break;
+      case'waterstore':v=0.45+0.2*Math.sin(lon*2+lat*3)+0.15*Math.cos(lon*4-1.5)*Math.sin(lat*2)+0.1*Math.sin(lon*6+lat*5)+0.06*Math.cos(lon*3+lat);break;
+      case'n2o':v=0.4+0.12*Math.cos(lat*2)+0.1*Math.sin(lon*2+0.7)*Math.cos(lat*1.5)+0.08*Math.cos(lon*4-lat*3)+0.05*Math.sin(lon*7);break;
+    }
+    v=Math.max(0,Math.min(1,v));
+    var c=lCol(v,rm),idx=(y*TW+x)*4;
+    d[idx]=c[0];d[idx+1]=c[1];d[idx+2]=c[2];d[idx+3]=200;
+  }
+  oCx.putImageData(img,0,0);
+  var tex=new THREE.CanvasTexture(oCv);tex.needsUpdate=true;return tex;
+}
+
+/* ═══════════════════════════════════════════════════════
+   MODE STATE
+   ═══════════════════════════════════════════════════════ */
+var mode='overlays'; // 'overlays' | 'satellites'
+var curOvl=null,ovlAlpha=0,ovlTarget=0,ovlTex=null;
+var following=-1; // index of followed satellite, -1=none
+var camPos=new THREE.Vector3(0,0.3,3.2);
+var camLook=new THREE.Vector3(0,0,0);
+var camPosTarget=new THREE.Vector3(0,0.3,3.2);
+var camLookTarget=new THREE.Vector3(0,0,0);
+var freeCam=true;
+var followAngle=0; // orbit angle when following
+
+document.getElementById('bOvl').onclick=function(){
+  mode='overlays';freeCam=true;following=-1;
+  document.getElementById('bOvl').className='mb on';
+  document.getElementById('bSat').className='mb';
+  document.getElementById('sidebar').style.display='flex';
+  document.getElementById('sPanel').style.display='none';
+  satGroup.visible=false;ovlMesh.visible=true;
+  document.getElementById('infoCard').style.display='none';
+  document.getElementById('legend').className=curOvl&&curOvl.id!=='satellites'?'on':'';
+};
+document.getElementById('bSat').onclick=function(){
+  mode='satellites';freeCam=true;following=-1;
+  document.getElementById('bSat').className='mb on';
+  document.getElementById('bOvl').className='mb';
+  document.getElementById('sidebar').style.display='none';
+  document.getElementById('sPanel').style.display='flex';
+  satGroup.visible=true;ovlMesh.visible=false;
+  document.getElementById('legend').className='';
+  document.getElementById('infoCard').style.display='none';
+  document.querySelectorAll('.si').forEach(function(el){el.classList.remove('on')});
+  // zoom out slightly for satellite view
+  camPosTarget.set(0,0.3,3.8);
+  camLookTarget.set(0,0,0);
+};
+
+/* ── follow satellite ── */
+function followSat(idx){
+  following=idx;freeCam=false;followAngle=0;
+  var s=satObjs[idx];
+  document.getElementById('cN').textContent=s.data.n;
+  document.getElementById('cM').textContent=s.data.m;
+  document.getElementById('cA').textContent=s.data.f?'L1 point ~1.5M km':'Alt: '+s.data.a+' km | Inc: '+s.data.i+'\u00b0';
+  document.getElementById('infoCard').style.display='block';
+  document.querySelectorAll('.si').forEach(function(el){
+    el.classList.toggle('on',parseInt(el.dataset.idx)===idx);
+  });
+}
+
+document.getElementById('btnBack').onclick=function(){
+  following=-1;freeCam=true;
+  document.getElementById('infoCard').style.display='none';
+  camPosTarget.set(0,0.3,3.2);
+  camLookTarget.set(0,0,0);
+  document.querySelectorAll('.si').forEach(function(el){el.classList.remove('on')});
+};
+
+/* ── overlay picker ── */
+function pickOvl(o){
+  curOvl=o;
+  document.querySelectorAll('.lv').forEach(function(el){el.classList.toggle('on',el.dataset.id===o.id)});
+  document.getElementById('iN').textContent=o.nm;
+  document.getElementById('iD').textContent=o.ds;
+  var ar=o.tr==='up'?'<span class="tu">\u2191</span>':'<span class="td">\u2193</span>';
+  document.getElementById('iM').innerHTML=o.mt+' '+ar+' <span class="iu">'+o.un+'</span>';
+
+  if(o.id==='satellites'){
+    mode='satellites';satGroup.visible=true;ovlMesh.visible=false;
+    document.getElementById('bSat').className='mb on';
+    document.getElementById('bOvl').className='mb';
+    document.getElementById('sidebar').style.display='none';
+    document.getElementById('sPanel').style.display='flex';
+    document.getElementById('legend').className='';
+    return;
+  }
+
+  ovlTex=genTex(o.id);ovlMat.map=ovlTex;ovlMat.needsUpdate=true;
+  ovlAlpha=0;ovlTarget=0.5;
+  ovlMesh.visible=true;satGroup.visible=false;
+
+  var lg=document.getElementById('legend');lg.className='on';
+  document.getElementById('lT').textContent=o.nm;
+  document.getElementById('lbar').style.background='linear-gradient(to right,'+o.rm.join(',')+')';
+  var nm=o.mt.match(/[\d.]+/),v=nm?parseFloat(nm[0]):0;
+  document.getElementById('lLo').textContent=(v*0.7).toFixed(1);
+  document.getElementById('lHi').textContent=(v*1.3).toFixed(1);
+}
+
+/* ═══════════════════════════════════════════════════════
+   MOUSE CONTROLS
+   ═══════════════════════════════════════════════════════ */
+var drag=false,pm={x:0,y:0},rv={x:0,y:0.002};
+
+ren.domElement.addEventListener('mousedown',function(e){if(freeCam){drag=true;pm={x:e.clientX,y:e.clientY}}});
+window.addEventListener('mouseup',function(){drag=false});
+window.addEventListener('mousemove',function(e){
+  if(!drag||!freeCam)return;
+  rv.y+=(e.clientX-pm.x)*0.003;rv.x+=(e.clientY-pm.y)*0.003;
+  pm={x:e.clientX,y:e.clientY};
+});
+ren.domElement.addEventListener('wheel',function(e){
+  if(!freeCam)return;
+  camPosTarget.z+=e.deltaY*0.002;camPosTarget.z=Math.max(1.5,Math.min(10,camPosTarget.z));
+  e.preventDefault();
+},{passive:false});
+
+ren.domElement.addEventListener('touchstart',function(e){
+  if(freeCam&&e.touches.length===1){drag=true;pm={x:e.touches[0].clientX,y:e.touches[0].clientY};}
+},{passive:true});
+ren.domElement.addEventListener('touchmove',function(e){
+  if(!drag||!freeCam||e.touches.length!==1)return;
+  rv.y+=(e.touches[0].clientX-pm.x)*0.003;rv.x+=(e.touches[0].clientY-pm.y)*0.003;
+  pm={x:e.touches[0].clientX,y:e.touches[0].clientY};
+},{passive:true});
+ren.domElement.addEventListener('touchend',function(){drag=false});
+
+/* ═══════════════════════════════════════════════════════
+   RESIZE
+   ═══════════════════════════════════════════════════════ */
+window.addEventListener('resize',function(){cam.aspect=W()/H();cam.updateProjectionMatrix();ren.setSize(W(),H())});
+
+/* ═══════════════════════════════════════════════════════
+   ANIMATION LOOP
+   ═══════════════════════════════════════════════════════ */
+var clk=new THREE.Clock();
+
+function animate(){
+  requestAnimationFrame(animate);
+  var dt=Math.min(clk.getDelta(),0.1);
+  var t=clk.getElapsedTime();
+
+  // ── earth rotation ──
+  if(freeCam){
+    if(!drag)rv.y+=(0.0015-rv.y)*0.008;
+    rv.x*=0.95;
+    earthGrp.rotation.y+=rv.y;
+    earthGrp.rotation.x+=rv.x;
+    earthGrp.rotation.x=Math.max(-1.2,Math.min(1.2,earthGrp.rotation.x));
+  }
+  cloudMesh.rotation.y+=0.00015;
+
+  // ── satellites ──
+  for(var i=0;i<satObjs.length;i++){
+    var s=satObjs[i];
+    var omega=2*Math.PI/(s.data.p*60);
+    var a=t*omega*0.3+s.phase;
+    var r=s.orbR;
+    if(s.data.f){a=t*omega*0.015+s.phase;r=kmS(s.data.a+ER_KM);}
+    var x=r*Math.cos(a);
+    var y=r*Math.sin(a)*Math.cos(s.incRad);
+    var z=r*Math.sin(a)*Math.sin(s.incRad);
+    s.mesh.position.set(x,y,z);
+    s.mesh.lookAt(0,0,0);
+
+    // emissive trail
+    s.trail.positions.push(x,y,z);
+    if(s.trail.positions.length>s.trail.max*3) s.trail.positions.splice(0,3);
+    var arr=new Float32Array(s.trail.positions);
+    s.trail.line.geometry.setAttribute('position',new THREE.BufferAttribute(arr,3));
+    s.trail.line.geometry.setDrawRange(0,arr.length/3);
+  }
+
+  // ── camera follow ──
+  if(!freeCam&&following>=0){
+    var sf=satObjs[following];
+    var sp=sf.mesh.position.clone(); // satellite world position
+    var spLen=sp.length();
+
+    // camera orbits AROUND the satellite at a visible distance
+    followAngle+=dt*0.4; // slow orbit speed
+    var viewDist=Math.max(0.08, spLen*0.12); // scale distance to altitude
+
+    // direction from Earth center to satellite
+    var radial=sp.clone().normalize();
+
+    // tangent plane: pick a perpendicular direction
+    var up=new THREE.Vector3(0,1,0);
+    var tangent=new THREE.Vector3().crossVectors(up,radial).normalize();
+    if(tangent.lengthSq()<0.01) tangent.set(1,0,0); // fallback at poles
+    var bitangent=new THREE.Vector3().crossVectors(radial,tangent).normalize();
+
+    // camera position: offset radially outward + orbit in tangent plane
+    var camOff=radial.clone().multiplyScalar(viewDist*1.5);
+    camOff.add(tangent.clone().multiplyScalar(Math.cos(followAngle)*viewDist));
+    camOff.add(bitangent.clone().multiplyScalar(Math.sin(followAngle)*viewDist));
+
+    camPosTarget.copy(sp).add(camOff);
+    camLookTarget.copy(sp);
+
+    // highlight followed satellite
+    for(var i=0;i<satObjs.length;i++){
+      var em=satObjs[i].mesh.children[0].material; // body material
+      if(i===following){
+        em.emissiveIntensity=0.6;
+        satObjs[i].mesh.scale.setScalar(2.5); // make it bigger
+      } else {
+        em.emissiveIntensity=0.15;
+        satObjs[i].mesh.scale.setScalar(1);
+      }
+    }
+  } else {
+    // free cam — keep looking at Earth center
+    camLookTarget.set(0,0,0);
+    // reset all satellite scales
+    for(var i=0;i<satObjs.length;i++){
+      satObjs[i].mesh.children[0].material.emissiveIntensity=0.15;
+      satObjs[i].mesh.scale.setScalar(1);
+    }
+  }
+
+  // smooth camera
+  var lerpSpeed=freeCam?2.5:2.5;
+  camPos.lerp(camPosTarget,dt*lerpSpeed);
+  camLook.lerp(camLookTarget,dt*3);
+  cam.position.copy(camPos);
+  cam.lookAt(camLook);
+
+  // ── overlay fade ──
+  if(ovlTarget!==ovlAlpha){
+    ovlAlpha+=(ovlTarget-ovlAlpha)*dt*3.5;
+    ovlMat.opacity=Math.max(0,ovlAlpha);
+  }
+
+  // ── blinking satellite lights ──
+  for(var i=0;i<satObjs.length;i++){
+    var blink=satObjs[i].mesh.children[7]; // blink mesh is last child
+    if(blink) blink.material.opacity=0.4+0.6*Math.abs(Math.sin(t*3+i));
+  }
+
+  ren.render(scene,cam);
+}
+animate();
+
+// default
+pickOvl(OVLS[1]);
+</script>
+</body>
+</html>

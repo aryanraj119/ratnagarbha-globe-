@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html>
+<head><style>*{margin:0;padding:0}body{overflow:hidden;background:#000}</style></head>
+<body>
+<canvas id="gl"></canvas>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+var W=function(){return window.innerWidth},H=function(){return window.innerHeight};
+var scene=new THREE.Scene();
+var cam=new THREE.PerspectiveCamera(45,W()/H(),0.1,10000);
+cam.position.set(0,0.3,3.2);
+var ren=new THREE.WebGLRenderer({canvas:document.getElementById('gl'),antialias:true});
+ren.setSize(W(),H());ren.setPixelRatio(Math.min(window.devicePixelRatio,2));
+ren.setClearColor(0x000000);ren.shadowMap.enabled=true;
+
+scene.add(new THREE.AmbientLight(0x334466,0.35));
+var sun=new THREE.DirectionalLight(0xffffff,1.4);sun.position.set(5,3,5);sun.castShadow=true;scene.add(sun);
+var rim=new THREE.PointLight(0x3366aa,0.4,30);rim.position.set(-5,-2,-3);scene.add(rim);
+
+// starfield
+(function(){var g=new THREE.BufferGeometry(),p=new Float32Array(4000*3);
+for(var i=0;i<4000;i++){var t=Math.random()*Math.PI*2,ph=Math.acos(2*Math.random()-1),r=80+Math.random()*400;
+p[i*3]=r*Math.sin(ph)*Math.cos(t);p[i*3+1]=r*Math.sin(ph)*Math.sin(t);p[i*3+2]=r*Math.cos(ph);}
+g.setAttribute('position',new THREE.BufferAttribute(p,3));
+scene.add(new THREE.Points(g,new THREE.PointsMaterial({color:0xffffff,size:0.35,sizeAttenuation:true})));})();
+
+var ER=1,SG=80,earthGrp=new THREE.Group();scene.add(earthGrp);
+var ldr=new THREE.TextureLoader();
+var eTex=ldr.load('earthmap1k.jpg');eTex.anisotropy=ren.capabilities.getMaxAnisotropy();
+earthGrp.add(new THREE.Mesh(new THREE.SphereGeometry(ER,SG,SG),new THREE.MeshPhongMaterial({map:eTex,shininess:25,specular:new THREE.Color(0x333355)})));
+
+// clouds
+var cc=document.createElement('canvas');cc.width=512;cc.height=256;var cx=cc.getContext('2d');
+for(var y=0;y<256;y++)for(var x=0;x<512;x++){var la=(y/256-0.5)*Math.PI,lo=(x/512-0.5)*Math.PI*2;
+var v=Math.sin(lo*2+la)*0.3+Math.cos(lo*4-la*2)*0.25+Math.sin(lo*6+la*3)*0.15;
+if(v>0.2){cx.fillStyle='rgba(255,255,255,'+Math.min(0.35,(v-0.2)*1.8)+')';cx.fillRect(x,y,1,1);}}
+var cTex=new THREE.CanvasTexture(cc);
+var cloudMesh=new THREE.Mesh(new THREE.SphereGeometry(ER*1.01,SG,SG),new THREE.MeshPhongMaterial({map:cTex,transparent:true,opacity:0.28,depthWrite:false}));
+earthGrp.add(cloudMesh);
+
+// atmosphere
+var aMat=new THREE.ShaderMaterial({
+vertexShader:'varying vec3 vN;void main(){vN=normalize(normalMatrix*normal);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+fragmentShader:'varying vec3 vN;void main(){float i=pow(0.58-dot(vN,vec3(0,0,1.0)),2.8);gl_FragColor=vec4(0.2,0.45,1.0,1.0)*i;}',
+blending:THREE.AdditiveBlending,side:THREE.BackSide,transparent:true,depthWrite:false});
+earthGrp.add(new THREE.Mesh(new THREE.SphereGeometry(ER*1.07,SG,SG),aMat));
+
+// satellites
+var ER_KM=6371;function kmS(k){return k/ER_KM*ER;}
+var SATS=[
+{n:'Terra',a:705,i:98.2,c:0x00e5ff,p:99},{n:'Aqua',a:705,i:98.2,c:0x29b6f6,p:99},
+{n:'Aura',a:705,i:98.2,c:0xab47bc,p:99},{n:'ICESat-2',a:480,i:92.0,c:0xe0e0e0,p:95},
+{n:'Landsat 7',a:705,i:98.2,c:0x66bb6a,p:99},{n:'Landsat 8',a:705,i:98.2,c:0x43a047,p:99},
+{n:'Landsat 9',a:705,i:98.2,c:0x2e7d32,p:99},{n:'Suomi NPP',a:834,i:98.7,c:0xffca28,p:101},
+{n:'GRACE-FO',a:490,i:89.0,c:0xef5350,p:96},{n:'GPM Core',a:407,i:65.0,c:0x42a5f5,p:93},
+{n:'SMAP',a:685,i:98.1,c:0x8d6e63,p:98},{n:'DSCOVR',a:1500000,i:0,c:0xffee58,p:720,f:1},
+{n:'Sentinel-6 MF',a:1336,i:66.0,c:0x26c6da,p:112},{n:'PACE',a:676,i:98.1,c:0x7e57c2,p:98},
+{n:'TROPICS',a:550,i:32.0,c:0xff7043,p:96},{n:'CALIPSO',a:705,i:98.2,c:0xb0bec5,p:99},
+{n:'CloudSat',a:705,i:98.2,c:0x90a4ae,p:99},{n:'OCO-2',a:705,i:98.2,c:0xa5d6a7,p:99},
+{n:'GCOM-W1',a:700,i:98.2,c:0x80cbc4,p:99},{n:'EO-1',a:705,i:98.2,c:0xbcaaa4,p:99},
+{n:'ACRIMSAT',a:705,i:98.2,c:0xfff176,p:99},{n:'ICESat',a:590,i:94.0,c:0xe0e0e0,p:97},
+{n:'ADEOS-II',a:803,i:98.7,c:0xce93d8,p:101},{n:'PARASOL',a:705,i:98.2,c:0xf48fb1,p:99},
+{n:'ISS (COSMIC-2)',a:408,i:51.6,c:0xffffff,p:93}
+];
+var satGrp=new THREE.Group();earthGrp.add(satGrp);var sats=[];
+SATS.forEach(function(s,idx){
+var orbR=kmS(s.a+ER_KM),inc=s.i*Math.PI/180,phase=(idx/SATS.length)*Math.PI*2;
+// ring
+var pts=[];for(var i=0;i<=200;i++){var an=(i/200)*Math.PI*2;
+pts.push(new THREE.Vector3(orbR*Math.cos(an),orbR*Math.sin(an)*Math.cos(inc),orbR*Math.sin(an)*Math.sin(inc)));}
+satGrp.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:s.c,transparent:true,opacity:0.18})));
+// mesh
+var g=new THREE.Group();
+g.add(new THREE.Mesh(new THREE.BoxGeometry(0.008,0.006,0.006),new THREE.MeshStandardMaterial({color:0xaaaaaa,metalness:0.85,roughness:0.35,emissive:s.c,emissiveIntensity:0.15})));
+g.add(new THREE.Mesh(new THREE.BoxGeometry(0.028,0.0008,0.01),new THREE.MeshStandardMaterial({color:0xaaaaaa,metalness:0.85,roughness:0.35})));
+g.children[1].position.x=-0.018;
+g.add(new THREE.Mesh(new THREE.BoxGeometry(0.028,0.0008,0.01),new THREE.MeshStandardMaterial({color:0xaaaaaa,metalness:0.85,roughness:0.35})));
+g.children[2].position.x=0.018;
+var sp=new THREE.Sprite(new THREE.SpriteMaterial({color:s.c,transparent:true,opacity:0.4}));sp.scale.set(0.04,0.04,1);g.add(sp);
+satGrp.add(g);
+// trail
+var tGeo=new THREE.BufferGeometry();tGeo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(120*3),3));tGeo.setDrawRange(0,0);
+var tLine=new THREE.Line(tGeo,new THREE.LineBasicMaterial({color:s.c,transparent:true,opacity:0.4}));
+satGrp.add(tLine);
+sats.push({mesh:g,data:s,orbR:orbR,incRad:inc,phase:phase,trail:tLine,tp:[]});
+});
+
+var drag=false,pm={x:0,y:0},rv={x:0,y:0.002};
+ren.domElement.addEventListener('mousedown',function(e){drag=true;pm={x:e.clientX,y:e.clientY}});
+window.addEventListener('mouseup',function(){drag=false});
+window.addEventListener('mousemove',function(e){if(!drag)return;rv.y+=(e.clientX-pm.x)*0.003;rv.x+=(e.clientY-pm.y)*0.003;pm={x:e.clientX,y:e.clientY};});
+ren.domElement.addEventListener('wheel',function(e){cam.position.z+=e.deltaY*0.002;cam.position.z=Math.max(1.5,Math.min(10,cam.position.z));e.preventDefault();},{passive:false});
+window.addEventListener('resize',function(){cam.aspect=W()/H();cam.updateProjectionMatrix();ren.setSize(W(),H());});
+
+var clk=new THREE.Clock();
+function anim(){requestAnimationFrame(anim);var dt=Math.min(clk.getDelta(),0.1),t=clk.getElapsedTime();
+if(!drag)rv.y+=(0.0015-rv.y)*0.008;rv.x*=0.95;
+earthGrp.rotation.y+=rv.y;earthGrp.rotation.x+=rv.x;earthGrp.rotation.x=Math.max(-1.2,Math.min(1.2,earthGrp.rotation.x));
+cloudMesh.rotation.y+=0.00015;
+for(var i=0;i<sats.length;i++){var s=sats[i],omega=2*Math.PI/(s.data.p*60),a=t*omega*0.3+s.phase,r=s.orbR;
+if(s.data.f){a=t*omega*0.015+s.phase;r=kmS(s.data.a+ER_KM);}
+var x=r*Math.cos(a),y=r*Math.sin(a)*Math.cos(s.incRad),z=r*Math.sin(a)*Math.sin(s.incRad);
+s.mesh.position.set(x,y,z);s.mesh.lookAt(0,0,0);
+s.tp.push(x,y,z);if(s.tp.length>360)s.tp.splice(0,3);
+var arr=new Float32Array(s.tp);s.trail.geometry.setAttribute('position',new THREE.BufferAttribute(arr,3));s.trail.geometry.setDrawRange(0,arr.length/3);
+}
+ren.render(scene,cam);}
+anim();
+
+// Listen for messages from parent (satellite focus / texture change)
+window.addEventListener('message', function(e) {
+  if (!e.data) return;
+  if (e.data.type === 'focusSat' && sats[e.data.index]) {
+    var s = sats[e.data.index];
+    // Rotate earth to face satellite position
+    var pos = s.mesh.position;
+    var targetY = Math.atan2(pos.x, pos.z);
+    var targetX = -Math.asin(pos.y / pos.length());
+    rv.x = 0; rv.y = 0;
+    earthGrp.rotation.y = -targetY;
+    earthGrp.rotation.x = Math.max(-1.2, Math.min(1.2, targetX));
+    // Zoom in slightly
+    cam.position.z = Math.max(2, cam.position.z - 0.5);
+  }
+  if (e.data.type === 'changeTexture') {
+    var texFile = e.data.texture;
+    if (texFile && texFile !== 'current') {
+      var newTex = ldr.load(texFile);
+      newTex.anisotropy = ren.capabilities.getMaxAnisotropy();
+      earthGrp.children[0].material.map = newTex;
+      earthGrp.children[0].material.needsUpdate = true;
+    }
+  }
+});
+</script>
+</body>
+</html>
